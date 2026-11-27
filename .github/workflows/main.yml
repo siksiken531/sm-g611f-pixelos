@@ -1,19 +1,12 @@
-name: SSH Kernel Build
+name: Start tmate
 on:
   workflow_dispatch:
 
 jobs:
-  build:
+  tmate:
     runs-on: ubuntu-latest
     steps:
-      - name: Start tmate SSH session
-        run: |
-          sudo apt-get update && sudo apt-get install -y tmate
-          tmate -S /tmp/tmate.sock new-session -d
-          tmate -S /tmp/tmate.sock wait tmate-ready
-          echo "SSH Bağlantısı:"
-          tmate -S /tmp/tmate.sock display -p '#{tmate_ssh}'
-
-      - name: Keep runner alive
-        run: sleep 3600
-        
+      - uses: mxschmitt/action-tmate@v3
+        with:
+          limit-access-to-actor: true
+          
