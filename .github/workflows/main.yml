@@ -1,12 +1,52 @@
-name: Start tmate
+name: Windows RDP via Tailscale (Interactive Link)
+
 on:
   workflow_dispatch:
 
 jobs:
-  tmate:
-    runs-on: ubuntu-latest
+  rdp:
+    runs-on: windows-latest
+    timeout-minutes: 360
+
     steps:
-      - uses: mxschmitt/action-tmate@v3
-        with:
-          limit-access-to-actor: true
+      - name: Install Tailscale via winget
+        shell: pwsh
+        run: |
+          winget install --id Tailscale.Tailscale -e --source winget --accept-package-agreements --accept-source-agreements
+          $env:Path += ";C:\Program Files\Tailscale"
+          tailscale version
+
+      - name: Login to Tailscale via Link
+        shell: pwsh
+        run: |
+          Write-Host "Asagidaki linke tiklayip Tailscale hesabinizla onaylayin:"
+          & "C:\Program Files\Tailscale\tailscale.exe" up --unattended --accept-routes
+
+      - name: Show Tailscale IP
+        shell: pwsh
+        run: |
+          Write-Host "Baglanilacak Tailscale IP Adresi:"
+          & "C:\Program Files\Tailscale\tailscale.exe" ip -4
+
+      - name: Create RDP user and enable RDP
+        shell: pwsh
+        run: |
+          $username = "siksiken"
+          $password = ConvertTo-SecureString "siksiken123*" -AsPlainText -Force
+
+          New-LocalUser -Name $username -Password $password -FullName $username -PasswordNeverExpires -UserMayNotChangePassword
+          Add-LocalGroupMember -Group "Administrators" -Member $username
+          Add-LocalGroupMember -Group "Remote Desktop Users" -Member $username
+
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
+          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+          Set-Service -Name TermService -StartupType Automatic
+          Start-Service -Name TermService
+
+      - name: Keep runner alive for RDP session
+        shell: pwsh
+        run: |
+          while ($true) {
+            Start-Sleep -Seconds 60
+          }
           
