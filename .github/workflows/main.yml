@@ -1,57 +1,17 @@
-name: Windows RDP via Tailscale (Interactive Link)
+name: tmate SSH
 
 on:
   workflow_dispatch:
 
 jobs:
-  rdp:
-    runs-on: windows-latest
-    timeout-minutes: 360
-
+  build:
+    runs-on: ubuntu-latest
     steps:
-      - name: Install Tailscale via winget
-        shell: pwsh
-        run: |
-          winget install --id Tailscale.Tailscale -e --source winget --accept-package-agreements --accept-source-agreements
-          $env:Path += ";C:\Program Files\Tailscale"
-          tailscale version
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
-      - name: Login to Tailscale via Link
-        shell: pwsh
-        run: |
-          Write-Host "Asagidaki linke tiklayip Tailscale hesabinizla onaylayin:"
-          & "C:\Program Files\Tailscale\tailscale.exe" up --unattended --accept-routes
-
-      - name: Show Tailscale IP
-        shell: pwsh
-        run: |
-          Write-Host "Baglanilacak Tailscale IP Adresi:"
-          & "C:\Program Files\Tailscale\tailscale.exe" ip -4
-
-      - name: Create RDP user and enable RDP
-        shell: pwsh
-        run: |
-          secedit /export /cfg C:\secpol.cfg
-          (Get-Content C:\secpol.cfg) -replace "PasswordComplexity = 1", "PasswordComplexity = 0" | Set-Content C:\secpol.cfg
-          secedit /configure /db C:\Windows\security\local.sdb /cfg C:\secpol.cfg /areas SECURITYPOLICY
-          Remove-Item C:\secpol.cfg -Force
-
-          $username = "siksiken"
-          $password = ConvertTo-SecureString "siksiken123*" -AsPlainText -Force
-
-          New-LocalUser -Name $username -Password $password -FullName $username -PasswordNeverExpires -UserMayNotChangePassword
-          Add-LocalGroupMember -Group "Administrators" -Member $username
-          Add-LocalGroupMember -Group "Remote Desktop Users" -Member $username
-
-          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
-          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
-          Set-Service -Name TermService -StartupType Automatic
-          Start-Service -Name TermService
-
-      - name: Keep runner alive for RDP session
-        shell: pwsh
-        run: |
-          while ($true) {
-            Start-Sleep -Seconds 60
-          }
+      - uses: mxschmitt/action-tmate@v3
+        with:
+          limit-access-to-actor: true
           
