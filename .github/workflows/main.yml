@@ -1,4 +1,4 @@
-name: tmate SSH
+name: Upterm SSH
 
 on:
   workflow_dispatch:
@@ -11,7 +11,8 @@ jobs:
         with:
           fetch-depth: 1
 
-      - uses: mxschmitt/action-tmate@v3
+      - name: Setup upterm session
+        uses: lhotari/action-upterm@v1
         with:
           limit-access-to-actor: true
           
