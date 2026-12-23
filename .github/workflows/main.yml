@@ -1,18 +1,25 @@
-name: Upterm SSH
-
+name: Build TWRP Recovery
 on:
   workflow_dispatch:
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y android-sdk-libsparse-utils mkbootimg cpio gzip curl
+      - name: Prepare prebuilt files
+        run: |
+          mkdir -p work/out
+          curl -fsSL https://raw.githubusercontent.com/siksiken531/sm-g611f-pixelos/main/prebuilt/kernel -o work/kernel
+          curl -fsSL https://raw.githubusercontent.com/siksiken531/sm-g611f-pixelos/main/prebuilt/dt.img -o work/dt.img
+          ls -lh work/kernel work/dt.img
+      - name: Patch recovery.fstab in ramdisk
+        run: |
+          sed -i 's|/sdcard[[:space:]]*vfat|/sdcard auto|g' recovery.fstab
+          grep -n "sdcard" recovery.fstab
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
         with:
-          fetch-depth: 1
-
-      - name: Setup upterm session
-        uses: lhotari/action-upterm@v1
-        with:
-          limit-access-to-actor: true
-          
+          name: on7xreflte-recovery
+          path: work/recovery_new.img
