@@ -1,23 +1,57 @@
 name: Build TWRP Recovery
+
 on:
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
       - name: Install tools
-        run: sudo apt-get update && sudo apt-get install -y android-sdk-libsparse-utils mkbootimg cpio gzip curl
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y android-sdk-libsparse-utils mkbootimg cpio gzip curl
+
       - name: Prepare prebuilt files
         run: |
-          mkdir -p work/out
+          mkdir -p work/out work/ramdisk
           curl -fsSL https://raw.githubusercontent.com/siksiken531/sm-g611f-pixelos/main/prebuilt/kernel -o work/kernel
           curl -fsSL https://raw.githubusercontent.com/siksiken531/sm-g611f-pixelos/main/prebuilt/dt.img -o work/dt.img
           ls -lh work/kernel work/dt.img
-      - name: Patch recovery.fstab in ramdisk
+
+      - name: Patch recovery.fstab and rebuild ramdisk
         run: |
           sed -i 's|/sdcard[[:space:]]*vfat|/sdcard auto|g' recovery.fstab
           grep -n "sdcard" recovery.fstab
+          if [ -f work/ramdisk.cpio.gz ]; then
+            cd work/ramdisk
+            gzip -dc ../ramdisk.cpio.gz | cpio -idmu --no-absolute-filenames
+            mkdir -p etc
+            cp ../../recovery.fstab etc/recovery.fstab
+            find . | cpio -o -H newc | gzip -9 > ../ramdisk_new.cpio.gz
+            cd ../..
+          else
+            echo "HATA: work/ramdisk.cpio.gz bulunamadi. Mevcut recovery.img ramdiskini repoya ekle."
+            exit 1
+          fi
+
+      - name: Pack recovery_new.img
+        run: |
+          mkbootimg \
+            --kernel work/kernel \
+            --ramdisk work/ramdisk_new.cpio.gz \
+            --second work/dt.img \
+            --base 0x10000000 \
+            --pagesize 2048 \
+            --output work/recovery_new.img
+          ls -lh work/recovery_new.img
+          SIZE=$(stat -c %s work/recovery_new.img)
+          echo "Boyut (byte): $SIZE"
+          test "$SIZE" -lt 33554432
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
